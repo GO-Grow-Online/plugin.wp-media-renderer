@@ -1,11 +1,15 @@
 <?php
 
-if( function_exists('acf_add_local_field_group') ) {
+if (!defined('ABSPATH')) {
+    exit;
+}
+
+if (function_exists('acf_add_local_field_group')) {
 
     // Images
     acf_add_local_field_group(array(
         'key' => 'go-media-renderer-picture-fields',
-        'title' => '<picture> element',
+        'title' => __('<picture> element', 'go-media-renderer'),
         'fields' => array(
             array(
                 'key' => 'wp_media_renderer_force_portrait_field',
@@ -23,21 +27,29 @@ if( function_exists('acf_add_local_field_group') ) {
                 'ui' => 1,
             ),
             array(
+                'key' => 'wp_media_renderer_seamless_field',
+                'label' => __('Seamless (no border-radius / shadow)', 'go-media-renderer'),
+                'name' => 'seamless',
+                'type' => 'true_false',
+                'default_value' => 0,
+                'ui' => 1,
+            ),
+            array(
                 'key' => 'wp_media_renderer_mob_img',
                 'label' => __('Mobile image', 'go-media-renderer'),
                 'name' => 'mob_img',
                 'type' => 'image',
-                'instructions' => __("This image will appear on mobile. Use this field whenever you can’t get an image properly framed on mobile.", 'go-media-renderer'),
+                'instructions' => __("This image will appear on mobile. Use this field whenever you can't get an image properly framed on mobile.", 'go-media-renderer'),
                 'return_format' => 'array',
                 'preview_size' => 'thumbnail',
                 'library' => 'all',
             ),
             array(
                 'key' => 'wp_media_renderer_tab_img',
-                'label' => __('Tablet image'),
+                'label' => __('Tablet image', 'go-media-renderer'),
                 'name' => 'tab_img',
                 'type' => 'image',
-                'instructions' => __("This image will appear on tablets. Use this field whenever you can’t get an image properly framed on tablets.", 'go-media-renderer'),
+                'instructions' => __("This image will appear on tablets. Use this field whenever you can't get an image properly framed on tablets.", 'go-media-renderer'),
                 'return_format' => 'array',
                 'preview_size' => 'thumbnail',
                 'library' => 'all',
@@ -57,7 +69,6 @@ if( function_exists('acf_add_local_field_group') ) {
                 ),
             ),
         ),
-
         'menu_order' => 0,
         'position' => 'normal',
         'style' => 'default',
@@ -190,6 +201,57 @@ if( function_exists('acf_add_local_field_group') ) {
                 'message' => '',
                 'default_value' => 0,
                 'ui' => 1,
+            ),
+            array(
+                'key' => 'wp_media_renderer_vid_seamless',
+                'label' => __('Seamless (no border-radius / shadow)', 'go-media-renderer'),
+                'name' => 'seamless',
+                'type' => 'true_false',
+                'instructions' => '',
+                'required' => 0,
+                'conditional_logic' => 0,
+                'wrapper' => array(
+                    'width' => '50',
+                    'class' => '',
+                    'id' => '',
+                ),
+                'message' => '',
+                'default_value' => 0,
+                'ui' => 1,
+            ),
+            array(
+                'key' => 'wp_media_renderer_vid_is_silent',
+                'label' => __('Silent / decorative video', 'go-media-renderer'),
+                'name' => 'is_silent',
+                'type' => 'true_false',
+                'instructions' => __('Check if this video has no spoken audio (ensures WCAG AA / Lighthouse captions compliance).', 'go-media-renderer'),
+                'required' => 0,
+                'conditional_logic' => 0,
+                'wrapper' => array(
+                    'width' => '50',
+                    'class' => '',
+                    'id' => '',
+                ),
+                'message' => '',
+                'default_value' => 0,
+                'ui' => 1,
+            ),
+            array(
+                'key' => 'wp_media_renderer_vid_captions',
+                'label' => __('Captions (.vtt)', 'go-media-renderer'),
+                'name' => 'captions',
+                'type' => 'file',
+                'instructions' => __('Optional WebVTT (.vtt) captions file for accessibility (WCAG 1.2.2).', 'go-media-renderer'),
+                'required' => 0,
+                'conditional_logic' => 0,
+                'wrapper' => array(
+                    'width' => '',
+                    'class' => '',
+                    'id' => '',
+                ),
+                'return_format' => 'array',
+                'library' => 'all',
+                'mime_types' => 'vtt',
             ),
             array(
                 'key' => 'wp_media_renderer_vid_thumbnail',

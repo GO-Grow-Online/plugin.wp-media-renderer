@@ -9,7 +9,121 @@ if (!defined('ABSPATH')) {
 }
 
 /**
- * Normalizes image data (attachment ID, ACF array, or URL).
+ * Internal intra-request static cache store (multisite-safe via blog ID prefix).
+ *
+ * @param string $bucket  Cache bucket ('upload_dir', 'meta', 'file', 'acf')
+ * @param string $key     Key within bucket
+ * @param mixed  $value   Value to store when $action === 'set'
+ * @param string $action  'get', 'set', 'has', 'clear_attachment', 'clear_all'
+ * @return mixed
+ */
+function go_media_renderer_cache_store(string $bucket, string $key = '', $value = null, string $action = 'get') {
+    static $cache = [];
+
+    $blog_id = function_exists('get_current_blog_id') ? (int) get_current_blog_id() : 0;
+
+    if ($action === 'clear_all') {
+        $cache = [];
+        return null;
+    }
+
+    if ($action === 'clear_attachment') {
+        $id_key = (string) $key;
+        unset($cache[$blog_id]['meta'][$id_key], $cache[$blog_id]['file'][$id_key], $cache[$blog_id]['acf'][$id_key]);
+        return null;
+    }
+
+    if ($action === 'has') {
+        return isset($cache[$blog_id][$bucket]) && array_key_exists($key, $cache[$blog_id][$bucket]);
+    }
+
+    if ($action === 'set') {
+        $cache[$blog_id][$bucket][$key] = $value;
+        return $value;
+    }
+
+    return $cache[$blog_id][$bucket][$key] ?? null;
+}
+
+/**
+ * Clears intra-request static cache for a specific attachment (or all if 0).
+ */
+function go_clear_attachment_cache(int $attachment_id = 0): void {
+    if ($attachment_id > 0) {
+        go_media_renderer_cache_store('', (string) $attachment_id, null, 'clear_attachment');
+    } else {
+        go_media_renderer_cache_store('', '', null, 'clear_all');
+    }
+}
+
+/**
+ * Memoized wrapper around wp_upload_dir().
+ */
+function go_get_upload_dir(): array {
+    if (go_media_renderer_cache_store('upload_dir', 'default', null, 'has')) {
+        return go_media_renderer_cache_store('upload_dir', 'default');
+    }
+    $dir = wp_upload_dir();
+    return go_media_renderer_cache_store('upload_dir', 'default', $dir, 'set');
+}
+
+/**
+ * Memoized wrapper around wp_get_attachment_metadata().
+ */
+function go_get_attachment_metadata_cached(int $attachment_id, bool $refresh = false) {
+    if ($attachment_id <= 0 || !function_exists('wp_get_attachment_metadata')) {
+        return false;
+    }
+    $key = (string) $attachment_id;
+    if (!$refresh && go_media_renderer_cache_store('meta', $key, null, 'has')) {
+        return go_media_renderer_cache_store('meta', $key);
+    }
+    $meta = wp_get_attachment_metadata($attachment_id);
+    return go_media_renderer_cache_store('meta', $key, $meta, 'set');
+}
+
+/**
+ * Memoized wrapper around get_attached_file().
+ */
+function go_get_attached_file_cached(int $attachment_id, bool $refresh = false) {
+    if ($attachment_id <= 0 || !function_exists('get_attached_file')) {
+        return false;
+    }
+    $key = (string) $attachment_id;
+    if (!$refresh && go_media_renderer_cache_store('file', $key, null, 'has')) {
+        return go_media_renderer_cache_store('file', $key);
+    }
+    $file = get_attached_file($attachment_id);
+    return go_media_renderer_cache_store('file', $key, $file, 'set');
+}
+
+/**
+ * Memoized wrapper around ACF get_field() for an attachment.
+ */
+function go_get_attachment_acf_field(int $attachment_id, string $field_name, bool $refresh = false) {
+    if ($attachment_id <= 0 || !function_exists('get_field')) {
+        return null;
+    }
+
+    $id_key = (string) $attachment_id;
+    $bucket = go_media_renderer_cache_store('acf', $id_key);
+    if (!is_array($bucket)) {
+        $bucket = [];
+    }
+
+    if (!$refresh && array_key_exists($field_name, $bucket)) {
+        return $bucket[$field_name];
+    }
+
+    $value                = get_field($field_name, $attachment_id);
+    $bucket[$field_name]  = $value;
+    go_media_renderer_cache_store('acf', $id_key, $bucket, 'set');
+
+    return $value;
+}
+
+/**
+ * Normalizes media data (attachment ID, ACF array, or URL).
  *
  * @param mixed $attachment
  * @return array ['id' => int, 'url' => string, 'width' => int, 'height' => int, 'alt' => string, 'mime_type' => string]
@@ -35,12 +149,10 @@ function go_normalize_attachment_data($attachment): array {
         $data['mime_type'] = function_exists('get_post_mime_type') ? (get_post_mime_type($attachment_id) ?: '') : '';
         $data['alt']       = function_exists('get_post_meta') ? (get_post_meta($attachment_id, '_wp_attachment_image_alt', true) ?: '') : '';
 
-        if (function_exists('wp_get_attachment_metadata')) {
-            $meta = wp_get_attachment_metadata($attachment_id);
-            if (!empty($meta) && is_array($meta)) {
-                $data['width']  = (int) ($meta['width'] ?? 0);
-                $data['height'] = (int) ($meta['height'] ?? 0);
-            }
+        $meta = go_get_attachment_metadata_cached($attachment_id);
+        if (!empty($meta) && is_array($meta)) {
+            $data['width']  = (int) ($meta['width'] ?? 0);
+            $data['height'] = (int) ($meta['height'] ?? 0);
         }
         return $data;
     }
@@ -56,19 +168,22 @@ function go_normalize_attachment_data($attachment): array {
         if ($data['id'] === 0 && !empty($data['url']) && function_exists('attachment_url_to_postid')) {
             $found_id = attachment_url_to_postid($data['url']);
             if ($found_id) {
-                $data['id'] = $found_id;
+                $data['id'] = (int) $found_id;
             }
         }
 
         if ($data['id'] > 0) {
+            if (empty($data['url']) && function_exists('wp_get_attachment_url')) {
+                $data['url'] = wp_get_attachment_url($data['id']) ?: '';
+            }
             if (empty($data['mime_type']) && function_exists('get_post_mime_type')) {
                 $data['mime_type'] = get_post_mime_type($data['id']) ?: '';
             }
             if (empty($data['alt']) && function_exists('get_post_meta')) {
                 $data['alt'] = get_post_meta($data['id'], '_wp_attachment_image_alt', true) ?: '';
             }
-            if (($data['width'] === 0 || $data['height'] === 0) && function_exists('wp_get_attachment_metadata')) {
-                $meta = wp_get_attachment_metadata($data['id']);
+            if ($data['width'] === 0 || $data['height'] === 0) {
+                $meta = go_get_attachment_metadata_cached($data['id']);
                 if (!empty($meta) && is_array($meta)) {
                     $data['width']  = (int) ($meta['width'] ?? $data['width']);
                     $data['height'] = (int) ($meta['height'] ?? $data['height']);
@@ -110,7 +225,7 @@ function go_resolve_target_dimensions($size, $height = null, $crop = true): arra
 
     if (is_string($size)) {
         $result['name'] = $size;
-        $size_lower = strtolower($size);
+        $size_lower     = strtolower($size);
 
         if ($size_lower === 'thumbnail') {
             $result['width']  = (int) get_option('thumbnail_size_w', 150);
@@ -184,16 +299,16 @@ function go_resolve_target_dimensions($size, $height = null, $crop = true): arra
 }
 
 /**
- * Generates or retrieves an on-the-fly WebP resized image.
+ * Generates or retrieves an on-the-fly WebP resized image without performing DB writes on GET.
  *
- * @param mixed $attachment Attachment ID or ACF array
- * @param mixed $size Size name or dimensions [w, h] or integer width
- * @param int|null $height Optional height
- * @param bool|array $crop Crop behavior (true by default)
- * @param int $quality WebP quality (85 by default)
+ * @param mixed      $attachment Attachment ID, ACF array, or URL
+ * @param mixed      $size       Size name, dimensions [w, h], or integer width
+ * @param int|null   $height     Optional height
+ * @param bool|array $crop       Crop behavior (true by default)
+ * @param int|null   $quality    Optional explicit WebP quality (null uses filtered default 78)
  * @return array|null Generated or source image information
  */
-function go_resize_image_on_the_fly($attachment, $size, $height = null, $crop = true, int $quality = 85): ?array {
+function go_resize_image_on_the_fly($attachment, $size, $height = null, $crop = true, ?int $quality = null): ?array {
     $norm = go_normalize_attachment_data($attachment);
 
     if (empty($norm['id']) && empty($norm['url'])) {
@@ -206,7 +321,7 @@ function go_resize_image_on_the_fly($attachment, $size, $height = null, $crop = 
             'url'       => $norm['url'],
             'width'     => $norm['width'] ?: 650,
             'height'    => $norm['height'] ?: 650,
-            'path'      => $norm['id'] ? get_attached_file($norm['id']) : null,
+            'path'      => $norm['id'] ? go_get_attached_file_cached($norm['id']) : null,
             'mime_type' => 'image/svg+xml',
             'is_svg'    => true,
         ];
@@ -223,7 +338,7 @@ function go_resize_image_on_the_fly($attachment, $size, $height = null, $crop = 
         ];
     }
 
-    $source_path = function_exists('get_attached_file') ? get_attached_file($norm['id']) : null;
+    $source_path = go_get_attached_file_cached($norm['id']);
     if (!$source_path || !file_exists($source_path)) {
         return [
             'url'       => $norm['url'] ?: (function_exists('wp_get_attachment_url') ? wp_get_attachment_url($norm['id']) : ''),
@@ -235,32 +350,22 @@ function go_resize_image_on_the_fly($attachment, $size, $height = null, $crop = 
         ];
     }
 
-    // Convert source file to WebP if not already converted
-    if (strtolower(pathinfo($source_path, PATHINFO_EXTENSION)) !== 'webp') {
-        $new_webp_source = go_convert_to_webp($source_path, $quality);
-        if ($new_webp_source && file_exists($new_webp_source)) {
-            $source_path = $new_webp_source;
-            update_attached_file($norm['id'], $new_webp_source);
-            wp_update_post([
-                'ID'             => $norm['id'],
-                'post_mime_type' => 'image/webp',
-            ]);
-        }
-    }
+    $source_ext  = strtolower(pathinfo($source_path, PATHINFO_EXTENSION));
+    $source_mime = ($source_ext === 'webp') ? 'image/webp' : ($norm['mime_type'] ?: 'image/jpeg');
 
     $dir          = trailingslashit(pathinfo($source_path, PATHINFO_DIRNAME));
     $base_name    = pathinfo($source_path, PATHINFO_FILENAME);
-    $upload_dir   = wp_upload_dir();
+    $upload_dir   = go_get_upload_dir();
     $target_specs = go_resolve_target_dimensions($size, $height, $crop);
 
     $target_w = $target_specs['width'];
     $target_h = $target_specs['height'];
     $target_c = $target_specs['crop'];
 
-    // Retrieve source dimensions
-    $meta   = wp_get_attachment_metadata($norm['id']);
-    $orig_w = !empty($meta['width']) ? (int) $meta['width'] : 0;
-    $orig_h = !empty($meta['height']) ? (int) $meta['height'] : 0;
+    // Retrieve source dimensions from memoized metadata (fallback to getimagesize)
+    $meta   = go_get_attachment_metadata_cached($norm['id']);
+    $orig_w = !empty($meta['width']) ? (int) $meta['width'] : $norm['width'];
+    $orig_h = !empty($meta['height']) ? (int) $meta['height'] : $norm['height'];
 
     if ($orig_w === 0 || $orig_h === 0) {
         $info = @getimagesize($source_path);
@@ -270,15 +375,16 @@ function go_resize_image_on_the_fly($attachment, $size, $height = null, $crop = 
         }
     }
 
+    $source_url = $norm['url'] ?: (function_exists('wp_get_attachment_url') ? wp_get_attachment_url($norm['id']) : '');
+
     // If no valid target dimensions requested, return source image
     if ($target_w <= 0 && $target_h <= 0) {
-        $source_url = wp_get_attachment_url($norm['id']);
         return [
             'url'       => $source_url,
             'width'     => $orig_w,
             'height'    => $orig_h,
             'path'      => $source_path,
-            'mime_type' => 'image/webp',
+            'mime_type' => $source_mime,
             'is_svg'    => false,
         ];
     }
@@ -289,17 +395,15 @@ function go_resize_image_on_the_fly($attachment, $size, $height = null, $crop = 
     // If source image is smaller and no crop is required
     if (!$dims) {
         if ($target_c && $target_w > 0 && $target_h > 0) {
-            // Forced crop even if smaller
             $final_w = min($orig_w, $target_w);
             $final_h = min($orig_h, $target_h);
         } else {
-            $source_url = wp_get_attachment_url($norm['id']);
             return [
                 'url'       => $source_url,
                 'width'     => $orig_w,
                 'height'    => $orig_h,
                 'path'      => $source_path,
-                'mime_type' => 'image/webp',
+                'mime_type' => $source_mime,
                 'is_svg'    => false,
             ];
         }
@@ -316,7 +420,7 @@ function go_resize_image_on_the_fly($attachment, $size, $height = null, $crop = 
     $rel_path = wp_media_renderer_get_relative_path($dest_path);
     $dest_url = trailingslashit($upload_dir['baseurl']) . ltrim($rel_path, '/');
 
-    // 1. Disk cache check: if file already exists, return immediately (0ms CPU)
+    // 1. Disk cache check: if file already exists, return immediately (0ms CPU, 0 DB writes)
     if (file_exists($dest_path) && filesize($dest_path) > 0) {
         return [
             'url'       => $dest_url,
@@ -328,33 +432,38 @@ function go_resize_image_on_the_fly($attachment, $size, $height = null, $crop = 
         ];
     }
 
-    // 2. Safe on-the-fly generation (atomic writes to prevent race conditions)
+    // 2. Safe on-the-fly generation directly from source file (atomic write, 0 DB writes)
     if (!function_exists('wp_get_image_editor')) {
         require_once ABSPATH . 'wp-admin/includes/image.php';
     }
 
     $editor = wp_get_image_editor($source_path);
     if (is_wp_error($editor)) {
-        // Fallback to source image if editor loading fails
         return [
-            'url'       => wp_get_attachment_url($norm['id']),
+            'url'       => $source_url,
             'width'     => $orig_w,
             'height'    => $orig_h,
             'path'      => $source_path,
-            'mime_type' => 'image/webp',
+            'mime_type' => $source_mime,
             'is_svg'    => false,
         ];
     }
 
-    $editor->set_quality($quality);
+    $resolved_quality = ($quality !== null)
+        ? max(1, min(100, $quality))
+        : (function_exists('go_media_renderer_get_webp_quality')
+            ? go_media_renderer_get_webp_quality($norm['id'], $size)
+            : (int) apply_filters('go_media_renderer_webp_quality', 78, $norm['id'], $size));
+
+    $editor->set_quality($resolved_quality);
     $resize_res = $editor->resize($target_w, $target_h, $target_c);
     if (is_wp_error($resize_res)) {
         return [
-            'url'       => wp_get_attachment_url($norm['id']),
+            'url'       => $source_url,
             'width'     => $orig_w,
             'height'    => $orig_h,
             'path'      => $source_path,
-            'mime_type' => 'image/webp',
+            'mime_type' => $source_mime,
             'is_svg'    => false,
         ];
     }
@@ -368,23 +477,20 @@ function go_resize_image_on_the_fly($attachment, $size, $height = null, $crop = 
         if (file_exists($tmp_file)) {
             @unlink($tmp_file);
         }
+    } elseif (file_exists($tmp_file)) {
+        @unlink($tmp_file);
     }
 
-    // Save into WordPress metadata for standard named formats
-    if (!empty($target_specs['name']) && is_array($meta)) {
-        $format_name = $target_specs['name'];
-        if (empty($meta['sizes'][$format_name])) {
-            if (empty($meta['sizes'])) {
-                $meta['sizes'] = [];
-            }
-            $meta['sizes'][$format_name] = [
-                'file'      => wp_basename($dest_path),
-                'width'     => $final_w,
-                'height'    => $final_h,
-                'mime-type' => 'image/webp',
-            ];
-            wp_update_attachment_metadata($norm['id'], $meta);
-        }
+    // If disk write failed, fall back cleanly to source image instead of returning a 404 URL
+    if (!file_exists($dest_path) || filesize($dest_path) === 0) {
+        return [
+            'url'       => $source_url,
+            'width'     => $orig_w,
+            'height'    => $orig_h,
+            'path'      => $source_path,
+            'mime_type' => $source_mime,
+            'is_svg'    => false,
+        ];
     }
 
     return [
@@ -431,4 +537,3 @@ function wp_media_renderer_image_downsize($downsize, $attachment_id, $size) {
     return false;
 }
 add_filter('image_downsize', 'wp_media_renderer_image_downsize', 10, 3);
-

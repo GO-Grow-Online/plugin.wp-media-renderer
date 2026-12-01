@@ -2,21 +2,41 @@
 /// VIDEOS ///
 //////////////
 
+@use "general";
 
 @keyframes loading {
-    from { transform: rotate(0); }
-    to { transform: rotate(360deg); }
+    from {
+        transform: rotate(0);
+    }
+    to {
+        transform: rotate(360deg);
+    }
 }
 
 @keyframes progress-bar-loading {
-    0% { width: 0%; opacity: 0; }
-    80% { width: 100%; opacity: 1; }
-    100% { opacity: 0; }
+    0% {
+        transform: scaleX(0);
+        opacity: 0;
+    }
+    80% {
+        transform: scaleX(1);
+        opacity: 1;
+    }
+    100% {
+        transform: scaleX(1);
+        opacity: 0;
+    }
 }
 
 @keyframes btn-fade-in {
-    from { opacity: 0; transform: scale(0.4); }
-    to { opacity: 1; transform: scale(1); }
+    from {
+        opacity: 0;
+        transform: scale(0.4);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1);
+    }
 }
 
 .vid-wrap {
@@ -24,26 +44,33 @@
     width: 100%;
     height: 100%;
 
+    @include general.media-wrap-base("vid-wrap--seamless");
+
+    video {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: center;
+    }
+
     .img-wrap {
         pointer-events: none;
         z-index: 1;
-
         width: 100%;
-
         position: absolute;
         inset: 0;
-
         opacity: 0;
-
         transition: opacity var(--go-media-tr, 0.3s) var(--go-media-tr-easing, cubic-bezier(0.25, 1, 0.5, 1));
     }
 
     &__controls {
-
-        transform: scale(.9);
+        transform: scale(0.9);
         opacity: 0;
         pointer-events: none;
-        transition: all var(--go-media-tr, 0.3s) var(--go-media-tr-easing, cubic-bezier(0.25, 1, 0.5, 1));
+        transition:
+            transform var(--go-media-tr, 0.3s) var(--go-media-tr-easing, cubic-bezier(0.25, 1, 0.5, 1)),
+            opacity var(--go-media-tr, 0.3s) var(--go-media-tr-easing, cubic-bezier(0.25, 1, 0.5, 1));
 
         position: absolute;
         bottom: 0;
@@ -56,73 +83,149 @@
         width: calc(100% - var(--go-media-controls-radius, 1.5rem));
 
         border-radius: var(--go-media-controls-radius, 1.5rem);
-
-        margin:  calc(var(--go-media-controls-radius, 1.5rem) * 0.5);
+        margin: calc(var(--go-media-controls-radius, 1.5rem) * 0.5);
         background-color: var(--go-media-caption-bg, #fff);
-
         overflow: hidden;
 
         button {
             display: flex;
             align-items: center;
             justify-content: center;
-
             min-width: 3rem;
             min-height: 3rem;
-
             margin: 0;
-
+            cursor: pointer;
             color: var(--go-media-secondary, #7e7e7e);
+
+            &:focus-visible {
+                outline: 2px solid var(--go-media-primary, #000);
+                outline-offset: -2px;
+            }
 
             svg {
                 transform: scale(1);
-                transition: all var(--go-media-tr, 0.3s) var(--go-media-tr-easing, cubic-bezier(0.25, 1, 0.5, 1));
-                
+                transition:
+                    transform var(--go-media-tr, 0.3s) var(--go-media-tr-easing, cubic-bezier(0.25, 1, 0.5, 1)),
+                    opacity var(--go-media-tr, 0.3s) var(--go-media-tr-easing, cubic-bezier(0.25, 1, 0.5, 1));
                 animation: btn-fade-in var(--go-media-tr, 0.3s) var(--go-media-tr-easing, cubic-bezier(0.25, 1, 0.5, 1));
             }
 
             &:active svg {
                 transform: scale(0.75);
             }
-
         }
-        
+
         &__playpause {
             background-color: var(--go-media-play-bg, #000);
-            color: var(--go-media-play-color, #fff)!important;
+            color: var(--go-media-play-color, #fff) !important;
 
-            &[data-state="play"] { svg.pause-icon { display: none; } }
-            &[data-state="pause"] { svg.play-icon { display: none; } }
+            &[data-state="play"] {
+                svg.pause-icon {
+                    display: none;
+                }
+            }
+
+            &[data-state="pause"] {
+                svg.play-icon {
+                    display: none;
+                }
+            }
         }
 
         &__mute {
-            &[data-state="mute"] { svg.unmute-icon { display: none; } }
-            &[data-state="unmute"] { svg.mute-icon { display: none; } }
+            &[data-state="mute"] {
+                svg.unmute-icon {
+                    display: none;
+                }
+            }
+
+            &[data-state="unmute"] {
+                svg.mute-icon {
+                    display: none;
+                }
+            }
         }
 
         &__progress {
             display: flex;
             align-items: center;
-
             width: 100%;
             height: 100%;
-            
+            padding: 0 1rem;
+            box-sizing: border-box;
+
+            &-input {
+                -webkit-appearance: none;
+                appearance: none;
+                width: 100%;
+                height: 0.75rem;
+                margin: 0;
+                border-radius: 1000px;
+                cursor: pointer;
+                background-color: var(--go-media-progress-bg, #0000001c);
+                background-image: linear-gradient(
+                    to right,
+                    var(--go-media-primary, #000) 0%,
+                    var(--go-media-primary, #000) var(--go-progress, 0%),
+                    transparent var(--go-progress, 0%),
+                    transparent 100%
+                );
+
+                &:focus-visible {
+                    outline: 2px solid var(--go-media-primary, #000);
+                    outline-offset: 2px;
+                }
+
+                &::-webkit-slider-runnable-track {
+                    height: 0.75rem;
+                    border-radius: 1000px;
+                    background: transparent;
+                }
+
+                &::-webkit-slider-thumb {
+                    -webkit-appearance: none;
+                    appearance: none;
+                    width: 0.9rem;
+                    height: 0.9rem;
+                    margin-top: -0.075rem;
+                    border-radius: 50%;
+                    background-color: var(--go-media-primary, #000);
+                    border: 2px solid var(--go-media-caption-bg, #fff);
+                    transition: transform var(--go-media-tr, 0.3s) var(--go-media-tr-easing, cubic-bezier(0.25, 1, 0.5, 1));
+                }
+
+                &:hover::-webkit-slider-thumb,
+                &:focus-visible::-webkit-slider-thumb {
+                    transform: scale(1.2);
+                }
+
+                &::-moz-range-track {
+                    height: 0.75rem;
+                    border-radius: 1000px;
+                    background: transparent;
+                }
+
+                &::-moz-range-thumb {
+                    width: 0.9rem;
+                    height: 0.9rem;
+                    border-radius: 50%;
+                    background-color: var(--go-media-primary, #000);
+                    border: 2px solid var(--go-media-caption-bg, #fff);
+                    transition: transform var(--go-media-tr, 0.3s) var(--go-media-tr-easing, cubic-bezier(0.25, 1, 0.5, 1));
+                }
+            }
+
+            // Backwards-compatible styling if a custom template still renders <progress>
             progress {
                 position: relative;
                 overflow: hidden;
-
                 -webkit-appearance: none;
                 appearance: none;
-
                 width: 100%;
-
-                margin-left: 1rem;
-                margin-right: 1rem;    
-                
                 height: 0.75rem;
                 background-color: var(--go-media-progress-bg, #0000001c);
                 border-radius: 1000px;
-    
+
                 &::-webkit-progress-bar {
                     width: 100%;
                     background-color: var(--go-media-progress-bg, #7e7e7e);
@@ -130,18 +233,23 @@
 
                 &::-webkit-progress-value {
                     background-image:
-                        -webkit-linear-gradient(-45deg, 
-                                                transparent 33%, rgba(0, 0, 0, .1) 33%, 
-                                                rgba(0,0, 0, .1) 66%, transparent 66%),
+                        -webkit-linear-gradient(
+                            -45deg,
+                            transparent 33%,
+                            rgba(0, 0, 0, 0.1) 33%,
+                            rgba(0, 0, 0, 0.1) 66%,
+                            transparent 66%
+                        ),
                         -webkit-linear-gradient(left, var(--go-media-primary, #000), var(--go-media-primary, #000));
-                
                     background-size: 35px 20px, 100% 100%, 100% 100%;
                 }
             }
         }
     }
 
-    &:hover, &--unTouched {
+    &:hover,
+    &:focus-within,
+    &--unTouched {
         .vid-wrap__controls {
             transform: scale(1);
             opacity: 1;
@@ -156,55 +264,52 @@
     }
 
     &--progress-loading {
-        .progress progress {
+        .vid-wrap__controls__progress-input,
+        .vid-wrap__controls__progress progress {
             pointer-events: none;
-            animation: var(--go-media-progress-loading, 2s var(--go-media-tr-easing, cubic-bezier(0.25, 1, 0.5, 1)) infinite);
+            transform-origin: left;
+            animation: var(
+                --go-media-progress-loading,
+                progress-bar-loading 2s var(--go-media-tr-easing, cubic-bezier(0.25, 1, 0.5, 1)) infinite
+            );
         }
     }
 
     &--loading {
-
         .img-wrap {
             opacity: 1;
         }
 
-        &:before, &:after {
+        &:before,
+        &:after {
             opacity: 1;
         }
 
         &::after {
             animation: var(--go-media-vid-loading, loading 0.8s steps(8) infinite);
         }
-
-        &::before {
-            background-color: #000000b2;
-        }
     }
-    
-    &:before, &:after {
+
+    &:before,
+    &:after {
         content: "";
         position: absolute;
         display: block;
         opacity: 0;
-
-        position: absolute;
         pointer-events: none;
         z-index: 2;
-
-        transition: all var(--go-media-tr, 0.3s) var(--go-media-tr-easing, cubic-bezier(0.25, 1, 0.5, 1));
+        transition: opacity var(--go-media-tr, 0.3s) var(--go-media-tr-easing, cubic-bezier(0.25, 1, 0.5, 1));
     }
 
     &:after {
-        background-image: url('../icons/loading.svg');
+        background-image: url("../icons/loading.svg");
         background-repeat: no-repeat;
         background-position: center;
         background-size: cover;
         width: 3rem;
         height: 3rem;
-
         top: calc(50% - 1.5rem);
         left: calc(50% - 1.5rem);
-
         color: var(--go-media-primary, #000);
     }
 
@@ -213,6 +318,6 @@
         height: 100%;
         top: 0;
         left: 0;
-        background-color: #00000000;
+        background-color: #000000b2;
     }
 }

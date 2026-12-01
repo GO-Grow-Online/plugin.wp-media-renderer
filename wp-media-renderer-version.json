@@ -1,28 +1,28 @@
 {
 	"name": "GO Wordpress Media Renderer",
-	"version": "1.2.1", 
+	"version": "1.3.0",
 	"download_url": "https://github.com/GO-Grow-Online/plugin.wp-media-renderer/archive/refs/heads/main.zip",
 
 	"homepage": "https://grow-online.be/",
-	"requires": "4.5", 
-	"tested": "4.8",
-	"last_updated": "2025-99-23 00:00:00",
-	"upgrade_notice": "",
+	"requires": "5.8",
+	"tested": "6.7",
+	"last_updated": "2026-12-01 20:35:00",
+	"upgrade_notice": "Major PageSpeed Insights, accessibility (WCAG AA) and video streaming optimizations. Fully backwards-compatible.",
 
-	"author": "Grow Online", 
+	"author": "Grow Online",
 	"author_homepage": "https://grow-online.be/",
 
 	"sections": {
-		"description": "Display medias with render_image() & render_video(), powerfull and light functions that brings performance and accessibility to your theme. ",
-		"installation": "Download and install the archive in your Wordpress site. Use render_image() & render_video() function to display lightweight and responsive images/videos. An easy way to gain accessibility and performances.",
-		"changelog": "1.2.1 : format not take an array [w x h] and generate the required image. 'sizes' is dedicated to responsive sizes map for the srcset attribute.",
+		"description": "Display medias with render_image() & render_video(), powerful and light functions that bring performance and accessibility to your theme.",
+		"installation": "Download and install the archive in your WordPress site. Use render_image() & render_video() functions to display lightweight and responsive images/videos. An easy way to gain accessibility and performance.",
+		"changelog": "<h4>1.3.0</h4><ul><li>Eliminated duplicate MP4 downloads by removing redundant fetch() in deferred video loader and added IntersectionObserver lazy loading + off-screen auto-pause for autoplay videos.</li><li>Fixed invalid src=\"...\" placeholder on &lt;source&gt;, switched to preload=\"none\" + playsinline, real video dimensions with anti-CLS aspect-ratio, thumbnailUrl Schema.org ACF array bug, and WCAG AA &lt;track kind=\"captions\"&gt; support.</li><li>Eliminated render-blocking CSS and double editor enqueue: split stylesheets with inline image CSS in &lt;head&gt; and on-demand video CSS/JS enqueued only when render_video() runs.</li><li>Decoupled fetchpriority from defer, added opt-in Retina DPR ('dpr' => [1, 2]), explicit width/height on &lt;source&gt;, decoding=\"async\", and removed invalid type attribute on &lt;img&gt;.</li><li>Lowered default WebP quality to 78 (filterable via go_media_renderer_webp_quality), added Imagick metadata stripping + webp:method=6 / lossy encoding, intra-request memoization, zero DB writes on GET, and delete_attachment cleanup for generated WebP variants.</li><li>Fixed JS null TypeError crashes on video controls, upgraded progress bar to accessible &lt;input type=\"range\"&gt;, switched video animations to GPU-composited properties, added CSRF nonce protection on ?clean_original_images, and unified i18n text-domain.</li></ul><h4>1.2.1</h4><p>format now takes an array [w, h] and generates the required image. 'sizes' is dedicated to responsive sizes map for the srcset attribute.</p>",
 		"Requirements": "Advanced Custom Fields (ACF) is required to make this plugin work."
 	},
-	
-	"icons" : {
-		"1x" : "https://grow-online.be/plugin-assets/wp-media-renderer-128x128.png",
-		"2x" : "https://grow-online.be/plugin-assets/wp-media-renderer-256x256.png"
-    },
+
+	"icons": {
+		"1x": "https://grow-online.be/plugin-assets/wp-media-renderer-128x128.png",
+		"2x": "https://grow-online.be/plugin-assets/wp-media-renderer-256x256.png"
+	},
 
 	"banners": {
 		"low": "https://grow-online.be/plugin-assets/wp-media-renderer-772x250.png",

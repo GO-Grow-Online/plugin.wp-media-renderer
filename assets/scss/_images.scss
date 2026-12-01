@@ -2,43 +2,47 @@
 /// IMAGES ////
 ///////////////
 
+@use "general";
+
 .img-wrap {
     position: relative;
     display: flex;
     width: auto;
     height: 100%;
 
+    @include general.media-wrap-base("img-wrap--seamless");
+
+    img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        object-position: center;
+    }
+
     svg {
         width: 100%;
-    } 
+    }
 
     figure {
         position: relative;
         z-index: 5;
-    } 
-
-    &__img {
-        object-fit: cover;
     }
 
     &__bg {
         position: absolute;
         inset: 0;
-        width: 100%;
-        height: 100%;
-
         z-index: -1;
         pointer-events: none;
-
-        object-fit: cover;
         transform: scale(1.1);
         filter: blur(1.5rem) brightness(1.2);
     }
 
     &--portrait {
         overflow: hidden;
+
         .img-wrap__img {
-            object-fit: contain!important;
+            object-fit: contain !important;
         }
     }
 
@@ -47,9 +51,8 @@
             display: block;
             background-color: var(--go-media-caption-bg, #fff);
             color: var(--go-media-caption-color, #000);
-            border-radius: calc(var(--go-media-radius, 5px) * .75);
+            border-radius: calc(var(--go-media-radius, 5px) * 0.75);
             padding: calc(var(--go-media-sp, 1rem) * 0.25) calc(var(--go-media-sp, 1rem) * 0.75);
-            
             position: absolute;
             left: calc(var(--go-media-radius, 5px) * 0.5);
             right: calc(var(--go-media-radius, 5px) * 0.5);
