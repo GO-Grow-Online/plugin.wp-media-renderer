@@ -492,10 +492,6 @@ function render_video($args = []) {
         ? $vid_h
         : (!empty($thumb_norm['width']) && !empty($thumb_norm['height']) ? (int) $thumb_norm['height'] : 0);
 
-    $wrap_style_attr = ($ratio_w > 0 && $ratio_h > 0)
-        ? sprintf(' style="aspect-ratio: %d / %d;"', $ratio_w, $ratio_h)
-        : '';
-
     // Video MIME types
     $video_mime = !empty($video_norm['mime_type'])
         ? $video_norm['mime_type']
@@ -561,7 +557,7 @@ function render_video($args = []) {
     $label_fs_in  = __('Plein écran', 'go-media-renderer');
     $label_fs_out = __('Quitter le plein écran', 'go-media-renderer');
     ?>
-    <div class="<?php echo esc_attr(implode(' ', $wrap_classes)); ?>"<?php echo $wrap_style_attr; ?>>
+    <div class="<?php echo esc_attr(implode(' ', $wrap_classes)); ?>">
 
         <?php if ($figcaption) : ?>
             <figure itemscope itemtype="http://schema.org/VideoObject">

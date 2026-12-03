@@ -2,7 +2,7 @@
 /**
  * Plugin Name: GO - Media Renderer
  * Description: Display images & videos with render_image() & render_video(), powerful and light functions that bring performance and accessibility to your theme.
- * Version: 1.3.0
+ * Version: 1.3.1
  * Author URI: https://grow-online.be
  * Author: Grow Online
  * Text Domain: go-media-renderer
