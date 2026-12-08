@@ -192,9 +192,29 @@ function render_image($args = []) {
     $description = '';
     $title       = '';
     if ($args['figcaption']) {
-        $caption     = is_array($raw_img) && !empty($raw_img['caption']) ? $raw_img['caption'] : ($img_id ? wp_get_attachment_caption($img_id) : '');
-        $description = is_array($raw_img) && !empty($raw_img['description']) ? $raw_img['description'] : '';
-        $title       = is_array($raw_img) && !empty($raw_img['name']) ? $raw_img['name'] : ($img_id ? get_the_title($img_id) : '');
+        $localized_id = ($img_id && function_exists('go_get_localized_attachment_id'))
+            ? go_get_localized_attachment_id($img_id)
+            : $img_id;
+
+        if ($localized_id && $localized_id !== $img_id) {
+            $caption     = wp_get_attachment_caption($localized_id) ?: '';
+            $description = get_post_field('post_content', $localized_id) ?: '';
+            $title       = get_the_title($localized_id) ?: '';
+        }
+
+        if ($caption === '') {
+            $caption = is_array($raw_img) && !empty($raw_img['caption'])
+                ? $raw_img['caption']
+                : ($img_id ? (wp_get_attachment_caption($img_id) ?: '') : '');
+        }
+        if ($description === '') {
+            $description = is_array($raw_img) && !empty($raw_img['description']) ? $raw_img['description'] : '';
+        }
+        if ($title === '') {
+            $title = is_array($raw_img) && !empty($raw_img['name'])
+                ? $raw_img['name']
+                : ($img_id ? (get_the_title($img_id) ?: '') : '');
+        }
     }
 
     // Container CSS classes
@@ -543,10 +563,32 @@ function render_video($args = []) {
     $vid_title       = '';
     $vid_date        = '';
     if ($figcaption) {
-        $vid_caption     = is_array($video) && !empty($video['caption']) ? $video['caption'] : ($video_id ? wp_get_attachment_caption($video_id) : '');
-        $vid_description = is_array($video) && !empty($video['description']) ? $video['description'] : '';
-        $vid_title       = is_array($video) && !empty($video['title']) ? $video['title'] : ($video_id ? get_the_title($video_id) : '');
-        $vid_date        = is_array($video) && !empty($video['date']) ? $video['date'] : ($video_id ? get_post_field('post_date_gmt', $video_id) : '');
+        $localized_vid_id = ($video_id && function_exists('go_get_localized_attachment_id'))
+            ? go_get_localized_attachment_id($video_id)
+            : $video_id;
+
+        if ($localized_vid_id && $localized_vid_id !== $video_id) {
+            $vid_caption     = wp_get_attachment_caption($localized_vid_id) ?: '';
+            $vid_description = get_post_field('post_content', $localized_vid_id) ?: '';
+            $vid_title       = get_the_title($localized_vid_id) ?: '';
+        }
+
+        if ($vid_caption === '') {
+            $vid_caption = is_array($video) && !empty($video['caption'])
+                ? $video['caption']
+                : ($video_id ? (wp_get_attachment_caption($video_id) ?: '') : '');
+        }
+        if ($vid_description === '') {
+            $vid_description = is_array($video) && !empty($video['description']) ? $video['description'] : '';
+        }
+        if ($vid_title === '') {
+            $vid_title = is_array($video) && !empty($video['title'])
+                ? $video['title']
+                : ($video_id ? (get_the_title($video_id) ?: '') : '');
+        }
+        $vid_date = is_array($video) && !empty($video['date'])
+            ? $video['date']
+            : ($video_id ? get_post_field('post_date_gmt', $video_id) : '');
     }
 
     $label_play   = __('Lire la vidéo', 'go-media-renderer');

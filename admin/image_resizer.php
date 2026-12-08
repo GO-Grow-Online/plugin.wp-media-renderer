@@ -123,6 +123,27 @@ function go_get_attachment_acf_field(int $attachment_id, string $field_name, boo
 }
 
 /**
+ * Resolves the WPML-localized attachment ID for the active language (zero cost when WPML is absent).
+ *
+ * @param int $attachment_id
+ * @return int
+ */
+function go_get_localized_attachment_id(int $attachment_id): int {
+    if ($attachment_id <= 0) {
+        return 0;
+    }
+
+    if (function_exists('apply_filters') && function_exists('has_filter') && has_filter('wpml_object_id')) {
+        $localized_id = (int) apply_filters('wpml_object_id', $attachment_id, 'attachment', true);
+        if ($localized_id > 0) {
+            return $localized_id;
+        }
+    }
+
+    return $attachment_id;
+}
+
+/**
  * Normalizes media data (attachment ID, ACF array, or URL).
  *
  * @param mixed $attachment
@@ -147,7 +168,15 @@ function go_normalize_attachment_data($attachment): array {
         $data['id']        = $attachment_id;
         $data['url']       = function_exists('wp_get_attachment_url') ? (wp_get_attachment_url($attachment_id) ?: '') : '';
         $data['mime_type'] = function_exists('get_post_mime_type') ? (get_post_mime_type($attachment_id) ?: '') : '';
-        $data['alt']       = function_exists('get_post_meta') ? (get_post_meta($attachment_id, '_wp_attachment_image_alt', true) ?: '') : '';
+
+        if (function_exists('get_post_meta')) {
+            $alt_id = go_get_localized_attachment_id($attachment_id);
+            $alt    = (string) (get_post_meta($alt_id, '_wp_attachment_image_alt', true) ?: '');
+            if ($alt === '' && $alt_id !== $attachment_id) {
+                $alt = (string) (get_post_meta($attachment_id, '_wp_attachment_image_alt', true) ?: '');
+            }
+            $data['alt'] = $alt;
+        }
 
         $meta = go_get_attachment_metadata_cached($attachment_id);
         if (!empty($meta) && is_array($meta)) {
@@ -162,7 +191,7 @@ function go_normalize_attachment_data($attachment): array {
         $data['url']       = $attachment['url'] ?? '';
         $data['width']     = (int) ($attachment['width'] ?? 0);
         $data['height']    = (int) ($attachment['height'] ?? 0);
-        $data['alt']       = $attachment['alt'] ?? '';
+        $data['alt']       = (string) ($attachment['alt'] ?? '');
         $data['mime_type'] = $attachment['mime_type'] ?? '';
 
         if ($data['id'] === 0 && !empty($data['url']) && function_exists('attachment_url_to_postid')) {
@@ -179,8 +208,17 @@ function go_normalize_attachment_data($attachment): array {
             if (empty($data['mime_type']) && function_exists('get_post_mime_type')) {
                 $data['mime_type'] = get_post_mime_type($data['id']) ?: '';
             }
-            if (empty($data['alt']) && function_exists('get_post_meta')) {
-                $data['alt'] = get_post_meta($data['id'], '_wp_attachment_image_alt', true) ?: '';
+            if (function_exists('get_post_meta')) {
+                $alt_id = go_get_localized_attachment_id($data['id']);
+                if ($alt_id !== $data['id']) {
+                    $localized_alt = (string) (get_post_meta($alt_id, '_wp_attachment_image_alt', true) ?: '');
+                    if ($localized_alt !== '') {
+                        $data['alt'] = $localized_alt;
+                    }
+                }
+                if ($data['alt'] === '') {
+                    $data['alt'] = (string) (get_post_meta($data['id'], '_wp_attachment_image_alt', true) ?: '');
+                }
             }
             if ($data['width'] === 0 || $data['height'] === 0) {
                 $meta = go_get_attachment_metadata_cached($data['id']);

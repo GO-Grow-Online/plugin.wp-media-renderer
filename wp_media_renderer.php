@@ -2,7 +2,7 @@
 /**
  * Plugin Name: GO - Media Renderer
  * Description: Display images & videos with render_image() & render_video(), powerful and light functions that bring performance and accessibility to your theme.
- * Version: 1.3.1
+ * Version: 1.3.2
  * Author URI: https://grow-online.be
  * Author: Grow Online
  * Text Domain: go-media-renderer
@@ -13,7 +13,7 @@ if (!defined('ABSPATH')) {
 }
 
 if (!defined('GO_MEDIA_RENDERER_VERSION')) {
-    define('GO_MEDIA_RENDERER_VERSION', '1.3.0');
+    define('GO_MEDIA_RENDERER_VERSION', '1.3.2');
 }
 
 if (!defined('GO_MEDIA_RENDERER_FILE')) {
@@ -86,7 +86,9 @@ if ($license_status === 'active') {
         }
 
         if ($image_url) {
-            $alt_text = !empty($norm['alt']) ? $norm['alt'] : ($image_id ? get_post_meta($image_id, '_wp_attachment_image_alt', true) : '');
+            $alt_text = (isset($args['alt']) && $args['alt'] !== '')
+                ? $args['alt']
+                : (!empty($norm['alt']) ? $norm['alt'] : ($image_id ? get_post_meta($image_id, '_wp_attachment_image_alt', true) : ''));
             $dim_attr = (!empty($norm['width']) && !empty($norm['height']))
                 ? sprintf(' width="%d" height="%d"', (int) $norm['width'], (int) $norm['height'])
                 : '';

@@ -4,7 +4,10 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-if (function_exists('acf_add_local_field_group')) {
+add_action('acf/init', function () {
+    if (!function_exists('acf_add_local_field_group')) {
+        return;
+    }
 
     // Images
     acf_add_local_field_group(array(
@@ -306,4 +309,4 @@ if (function_exists('acf_add_local_field_group')) {
         'active' => true,
         'description' => '',
     ));
-}
+});
